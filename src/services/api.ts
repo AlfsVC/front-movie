@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import axios from 'axios';
 import { normalizeMovie, normalizeMovies } from '../utils/movieMapper';
 
@@ -55,24 +56,24 @@ export const moviesService = {
     api.get('/movies/search', { params: { q: query, page } }).then(res => ({
       ...res,
       data: normalizeMovies(res.data)
-    })),
+    } as any)),
   getPopular: (page?: number) =>
     api.get('/movies/popular', { params: { page } }).then(res => ({
       ...res,
       data: normalizeMovies(res.data)
-    })),
+    } as any)),
   getUpcoming: (page?: number) =>
     api.get('/movies/upcoming', { params: { page } }).then(res => ({
       ...res,
       data: normalizeMovies(res.data)
-    })),
+    } as any)),
   getGenres: () =>
     api.get('/movies/genres'),
   getDetails: (movieId: number) =>
     api.get(`/movies/${movieId}`).then(res => ({
       ...res,
       data: normalizeMovie(res.data)
-    })),
+    } as any)),
 };
 
 // Favorites endpoints
@@ -103,7 +104,7 @@ export const matchesService = {
 
 // Watched endpoints
 export const watchedService = {
-  getAll: () => api.get('/watched'),
+  getAll: (matchId: string) => api.get('/watched', { params: { matchId } }),
   add: (movieId: number, matchId: string) =>
     api.post('/watched', { movieId, matchId }),
   update: (watchedId: string, rating: number) =>
@@ -133,7 +134,20 @@ export const notificationService = {
   getAll: () => api.get('/notifications'),
   markAsRead: (notificationId: string) =>
     api.put(`/notifications/${notificationId}/read`),
+  markAllAsRead: () =>
+    api.put('/notifications/read-all'),
   delete: (notificationId: string) =>
     api.delete(`/notifications/${notificationId}`),
 };
+
+// Notes endpoints
+export const notesService = {
+  get: (matchId: string, movieId?: number) =>
+    api.get('/notes', { params: { matchId, movieId } }),
+  add: (matchId: string, movieId: number, note: string) =>
+    api.post('/notes', { matchId, movieId, note }),
+  delete: (noteId: string) =>
+    api.delete(`/notes/${noteId}`),
+};
+
 export default api;
