@@ -52,130 +52,169 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 to-black flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-gray-800 rounded-lg shadow-xl p-8">
-        <h1 className="text-3xl font-bold text-white mb-2 text-center">🎬 MovieMatch</h1>
-        <p className="text-gray-400 text-center mb-8">Crea tu cuenta para empezar</p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      {/* Elementos decorativos */}
+      <div className="absolute top-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
+      <div className="absolute bottom-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"></div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {(error || validationError) && (
-            <div className="bg-red-500/10 border border-red-500 text-red-500 px-4 py-3 rounded-lg text-sm">
-              {error || validationError}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="username" className="block text-sm font-medium text-gray-300 mb-2">
-              Usuario
-            </label>
-            <input
-              id="username"
-              type="text"
-              name="username"
-              value={formData.username}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-              placeholder="tu_usuario"
-            />
+      <div className="w-full max-w-2xl z-10 animate-fade-in">
+        {/* Card principal */}
+        <div className="bg-gray-900/50 backdrop-blur-xl border border-gray-700/50 rounded-2xl shadow-2xl p-8 md:p-10">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className="inline-block mb-4 text-5xl">🎬</div>
+            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
+              MovieMatch
+            </h1>
+            <p className="text-gray-400 text-sm md:text-base">Únete a nuestra comunidad de cinéfilos</p>
           </div>
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-              placeholder="tu@email.com"
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Error message */}
+            {(error || validationError) && (
+              <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg text-sm animate-fade-in">
+                <span className="font-semibold">⚠️</span> {error || validationError}
+              </div>
+            )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-300 mb-2">
-                Nombre
+            {/* Username input */}
+            <div className="space-y-2">
+              <label htmlFor="username" className="block text-sm font-medium text-gray-300">
+                👤 Usuario
               </label>
               <input
-                id="firstName"
+                id="username"
                 type="text"
-                name="firstName"
-                value={formData.firstName}
+                name="username"
+                value={formData.username}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                placeholder="Juan"
+                className="input-field"
+                placeholder="tu_usuario"
               />
             </div>
-            <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-300 mb-2">
-                Apellido
+
+            {/* Email input */}
+            <div className="space-y-2">
+              <label htmlFor="email" className="block text-sm font-medium text-gray-300">
+                📧 Email
               </label>
               <input
-                id="lastName"
-                type="text"
-                name="lastName"
-                value={formData.lastName}
+                id="email"
+                type="email"
+                name="email"
+                value={formData.email}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-                placeholder="Pérez"
+                className="input-field"
+                placeholder="tu@email.com"
               />
             </div>
+
+            {/* Names row */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="firstName" className="block text-sm font-medium text-gray-300">
+                  ✍️ Nombre
+                </label>
+                <input
+                  id="firstName"
+                  type="text"
+                  name="firstName"
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  required
+                  className="input-field"
+                  placeholder="Juan"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="lastName" className="block text-sm font-medium text-gray-300">
+                  👨‍👩‍👧 Apellido
+                </label>
+                <input
+                  id="lastName"
+                  type="text"
+                  name="lastName"
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  required
+                  className="input-field"
+                  placeholder="Pérez"
+                />
+              </div>
+            </div>
+
+            {/* Password input */}
+            <div className="space-y-2">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-300">
+                🔒 Contraseña
+              </label>
+              <input
+                id="password"
+                type="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                className="input-field"
+                placeholder="••••••••"
+              />
+              <p className="text-xs text-gray-500">Mínimo 6 caracteres</p>
+            </div>
+
+            {/* Confirm password input */}
+            <div className="space-y-2">
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300">
+                ✅ Confirmar contraseña
+              </label>
+              <input
+                id="confirmPassword"
+                type="password"
+                name="confirmPassword"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                required
+                className="input-field"
+                placeholder="••••••••"
+              />
+            </div>
+
+            {/* Submit button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-6"
+            >
+              {isLoading ? (
+                <>
+                  <span className="inline-block animate-spin">⏳</span>
+                  Registrando...
+                </>
+              ) : (
+                <>
+                  ▶️ Crear cuenta
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Login link */}
+          <div className="mt-8 pt-6 border-t border-gray-700/50 text-center">
+            <p className="text-gray-400 text-sm">
+              ¿Ya tienes cuenta?{' '}
+              <Link
+                to="/login"
+                className="text-purple-400 hover:text-purple-300 font-semibold transition-colors"
+              >
+                Inicia sesión aquí
+              </Link>
+            </p>
           </div>
+        </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-300 mb-2">
-              Contraseña
-            </label>
-            <input
-              id="password"
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300 mb-2">
-              Confirmar contraseña
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
-          >
-            {isLoading ? 'Registrando...' : 'Registrarse'}
-          </button>
-        </form>
-
-        <p className="text-center text-gray-400 mt-6">
-          ¿Ya tienes cuenta?{' '}
-          <Link to="/login" className="text-purple-400 hover:text-purple-300">
-            Inicia sesión aquí
-          </Link>
-        </p>
+        {/* Footer info */}
+        <p className="text-center text-gray-500 text-xs mt-6">Seguro • Privado • Divertido</p>
       </div>
     </div>
   );
