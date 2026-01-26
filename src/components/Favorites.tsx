@@ -9,9 +9,12 @@ import { Button } from './ui/Button';
 interface Movie {
   id: number;
   title: string;
-  poster_path: string;
-  overview: string;
-  vote_average: number;
+  posterPath?: string;
+  poster_path?: string;
+  overview?: string;
+  description?: string;
+  voteAverage?: number;
+  vote_average?: number;
 }
 
 export default function Favorites() {

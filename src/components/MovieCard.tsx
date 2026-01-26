@@ -5,10 +5,14 @@ import { cn } from '../lib/utils';
 interface Movie {
   id: number;
   title: string;
-  poster_path: string;
-  overview: string;
+  posterPath?: string;
+  poster_path?: string;
+  overview?: string;
+  description?: string;
+  releaseDate?: string;
   release_date?: string;
-  vote_average: number;
+  voteAverage?: number;
+  vote_average?: number;
 }
 
 interface MovieCardProps {
@@ -30,9 +34,9 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
     >
       {/* Image Container */}
       <div className="relative aspect-[2/3] overflow-hidden">
-        {movie.poster_path ? (
+        {(movie.posterPath || movie.poster_path) ? (
           <img
-            src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
+            src={`https://image.tmdb.org/t/p/w500${movie.posterPath || movie.poster_path}`}
             alt={movie.title}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
             loading="lazy"
@@ -50,7 +54,7 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
         <div className="absolute top-3 left-3 flex gap-2">
             <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg border border-white/10">
                 <Star size={12} className="text-yellow-400 fill-yellow-400" />
-                <span className="text-xs font-bold text-white">{movie.vote_average.toFixed(1)}</span>
+                <span className="text-xs font-bold text-white">{(movie.voteAverage || movie.vote_average || 0).toFixed(1)}</span>
             </div>
         </div>
 
@@ -78,16 +82,16 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
         </h3>
         
         <div className="flex items-center gap-2 text-xs text-slate-400 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-75">
-            {movie.release_date && (
+            {(movie.releaseDate || movie.release_date) && (
                 <span className="flex items-center gap-1">
                     <Calendar size={12} />
-                    {new Date(movie.release_date).getFullYear()}
+                    {new Date(movie.releaseDate || movie.release_date).getFullYear()}
                 </span>
             )}
         </div>
 
         <p className="text-xs text-slate-300 line-clamp-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-100">
-            {movie.overview || "Sin descripción disponible."}
+            {(movie.overview || movie.description) || "Sin descripción disponible."}
         </p>
       </div>
     </motion.div>

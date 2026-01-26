@@ -19,6 +19,7 @@ export default function Register() {
     lastName: '',
     password: '',
     confirmPassword: '',
+    invitationCode: '',
   });
 
   const [validationError, setValidationError] = useState('');
@@ -43,7 +44,7 @@ export default function Register() {
     }
 
     try {
-      await register(formData.username, formData.email, formData.firstName, formData.lastName, formData.password);
+      await register(formData.username, formData.email, formData.firstName, formData.lastName, formData.password, formData.invitationCode || undefined);
       navigate('/');
     } catch (error: any) {
         // Error handled
@@ -144,6 +145,14 @@ export default function Register() {
                 required
                 />
             </div>
+
+            <Input
+              label="Código de Invitación (Opcional)"
+              name="invitationCode"
+              value={formData.invitationCode}
+              onChange={handleChange}
+              placeholder="Ingresa el código de un amigo para matchear automáticamente"
+            />
 
             <div className="pt-4">
                 <Button 

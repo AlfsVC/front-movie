@@ -56,15 +56,23 @@ export default function Navbar() {
 
           {/* User Profile & Logout (Desktop) */}
           <div className="hidden md:flex items-center gap-4">
-            <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-800">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-bold">
-                {user?.username?.charAt(0).toUpperCase()}
-              </div>
-              <span className="text-sm font-medium text-slate-300 pr-2">{user?.username}</span>
-            </div>
-            <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-400 hover:text-red-400">
-              <LogOut size={18} />
-            </Button>
+            {user ? (
+              <>
+                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-900/50 border border-slate-800">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-bold">
+                    {(user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()}
+                  </div>
+                  <span className="text-sm font-medium text-slate-300">
+                    {user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.username || 'Usuario'}
+                  </span>
+                </div>
+                <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-400 hover:text-red-400">
+                  <LogOut size={18} />
+                </Button>
+              </>
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-slate-800 animate-pulse" />
+            )}
           </div>
 
           {/* Mobile Menu Button */}
@@ -88,15 +96,23 @@ export default function Navbar() {
           className="md:hidden border-b border-white/5 bg-slate-950"
         >
           <div className="px-4 pt-2 pb-6 space-y-2">
-            <div className="flex items-center gap-3 px-4 py-3 mb-4 rounded-xl bg-slate-900/50 border border-slate-800">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white font-bold">
-                {user?.username?.charAt(0).toUpperCase()}
+            {user ? (
+              <div className="flex items-center gap-3 px-4 py-3 mb-4 rounded-xl bg-slate-900/50 border border-slate-800">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white font-bold">
+                  {(user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-white">
+                    {user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.username || 'Usuario'}
+                  </p>
+                  <p className="text-xs text-slate-400">{user?.email}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-medium text-white">{user?.username}</p>
-                <p className="text-xs text-slate-400">{user?.email}</p>
+            ) : (
+              <div className="px-4 py-3 rounded-xl bg-slate-900/50 border border-slate-800">
+                <div className="h-10 rounded-full bg-slate-700 animate-pulse" />
               </div>
-            </div>
+            )}
 
             {navItems.map((item) => (
               <Link

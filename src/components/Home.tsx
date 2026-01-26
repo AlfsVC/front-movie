@@ -10,11 +10,16 @@ import { cn } from '../lib/utils';
 interface Movie {
   id: number;
   title: string;
-  poster_path: string;
-  overview: string;
-  release_date: string;
-  vote_average: number;
-  genre_ids: number[];
+  posterPath?: string;
+  poster_path?: string;
+  overview?: string;
+  description?: string;
+  releaseDate?: string;
+  release_date?: string;
+  voteAverage?: number;
+  vote_average?: number;
+  genreIds?: number[];
+  genre_ids?: number[];
 }
 
 export default function Home() {

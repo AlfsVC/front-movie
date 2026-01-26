@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { normalizeMovie, normalizeMovies } from '../utils/movieMapper';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -38,25 +39,40 @@ api.interceptors.response.use(
 
 // Auth endpoints
 export const authService = {
-  register: (username: string, email: string, firstName: string, lastName: string, password: string) =>
-    api.post('/auth/register', { username, email, firstName, lastName, password }),
+  register: (username: string, email: string, firstName: string, lastName: string, password: string, invitationCode?: string) =>
+    api.post('/auth/register', { username, email, firstName, lastName, password, invitationCode }),
   login: (email: string, password: string) =>
     api.post('/auth/login', { email, password }),
   getMe: () => api.get('/auth/me'),
+  getInvitationCode: () => api.get('/auth/invitation-code'),
+  validateInvitationCode: (code: string) =>
+    api.post('/auth/validate-code', { invitationCode: code }),
 };
 
 // Movies endpoints
 export const moviesService = {
   search: (query: string, page?: number) =>
-    api.get('/movies/search', { params: { q: query, page } }),
+    api.get('/movies/search', { params: { q: query, page } }).then(res => ({
+      ...res,
+      data: normalizeMovies(res.data)
+    })),
   getPopular: (page?: number) =>
-    api.get('/movies/popular', { params: { page } }),
+    api.get('/movies/popular', { params: { page } }).then(res => ({
+      ...res,
+      data: normalizeMovies(res.data)
+    })),
   getUpcoming: (page?: number) =>
-    api.get('/movies/upcoming', { params: { page } }),
+    api.get('/movies/upcoming', { params: { page } }).then(res => ({
+      ...res,
+      data: normalizeMovies(res.data)
+    })),
   getGenres: () =>
     api.get('/movies/genres'),
   getDetails: (movieId: number) =>
-    api.get(`/movies/${movieId}`),
+    api.get(`/movies/${movieId}`).then(res => ({
+      ...res,
+      data: normalizeMovie(res.data)
+    })),
 };
 
 // Favorites endpoints
@@ -75,6 +91,8 @@ export const matchesService = {
   getAll: () => api.get('/matches'),
   create: (targetUserId: string) =>
     api.post('/matches', { targetUserId }),
+  createWithUsername: (targetUsername: string) =>
+    api.post('/matches', { targetUsername }),
   accept: (matchId: string) =>
     api.put(`/matches/${matchId}/accept`),
   reject: (matchId: string) =>
@@ -110,4 +128,12 @@ export const usersService = {
     api.delete('/users/account'),
 };
 
+// Notifications endpoints
+export const notificationService = {
+  getAll: () => api.get('/notifications'),
+  markAsRead: (notificationId: string) =>
+    api.put(`/notifications/${notificationId}/read`),
+  delete: (notificationId: string) =>
+    api.delete(`/notifications/${notificationId}`),
+};
 export default api;
