@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
+import { motion } from 'framer-motion';
+import { Mail, Lock, LogIn, AlertCircle } from 'lucide-react';
+import { Input } from './ui/Input';
+import { Button } from './ui/Button';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -24,106 +28,113 @@ export default function Login() {
       await login(formData.email, formData.password);
       navigate('/');
     } catch (error) {
-      // El error ya está en el store
+      // Error handled by store
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
-      {/* Elementos decorativos */}
-      <div className="absolute top-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"></div>
+    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden bg-[#0f172a]">
+      {/* Animated Background */}
+      <div className="absolute inset-0 overflow-hidden">
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.2, 1],
+            rotate: [0, 90, 0],
+          }}
+          transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+          className="absolute -top-1/2 -left-1/2 w-full h-full bg-gradient-to-br from-violet-600/20 to-transparent rounded-full blur-3xl"
+        />
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.1, 1],
+            rotate: [0, -45, 0],
+          }}
+          transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+          className="absolute -bottom-1/2 -right-1/2 w-full h-full bg-gradient-to-tl from-fuchsia-600/20 to-transparent rounded-full blur-3xl"
+        />
+      </div>
 
-      <div className="w-full max-w-md z-10 animate-fade-in">
-        {/* Card principal */}
-        <div className="bg-gray-900/50 backdrop-blur-xl border border-gray-700/50 rounded-2xl shadow-2xl p-8 md:p-10">
-          {/* Header */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-md z-10"
+      >
+        <div className="glass rounded-3xl p-8 md:p-10 shadow-2xl border border-white/10">
           <div className="text-center mb-8">
-            <div className="inline-block mb-4 text-5xl">🎬</div>
-            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
-              MovieMatch
-            </h1>
-            <p className="text-gray-400 text-sm md:text-base">Descubre películas con personas afines</p>
+            <motion.div 
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 200, damping: 15 }}
+              className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 mb-6 shadow-lg shadow-violet-500/30"
+            >
+              <span className="text-3xl">🎬</span>
+            </motion.div>
+            <h1 className="text-3xl font-bold text-white mb-2">Bienvenido de nuevo</h1>
+            <p className="text-slate-400">Ingresa a tu cuenta para continuar</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Error message */}
             {error && (
-              <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg text-sm animate-fade-in">
-                <span className="font-semibold">⚠️</span> {error}
-              </div>
+              <motion.div 
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl flex items-center gap-2 text-sm"
+              >
+                <AlertCircle size={16} />
+                {error}
+              </motion.div>
             )}
 
-            {/* Email input */}
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-gray-300">
-                📧 Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                className="input-field"
-                placeholder="tu@email.com"
-              />
-            </div>
+            <Input
+              label="Email"
+              type="email"
+              name="email"
+              placeholder="nombre@ejemplo.com"
+              value={formData.email}
+              onChange={handleChange}
+              icon={<Mail size={18} />}
+              required
+            />
 
-            {/* Password input */}
-            <div className="space-y-2">
-              <label htmlFor="password" className="block text-sm font-medium text-gray-300">
-                🔒 Contraseña
-              </label>
-              <input
-                id="password"
+            <div className="space-y-1">
+              <Input
+                label="Contraseña"
                 type="password"
                 name="password"
+                placeholder="••••••••"
                 value={formData.password}
                 onChange={handleChange}
+                icon={<Lock size={18} />}
                 required
-                className="input-field"
-                placeholder="••••••••"
               />
+              <div className="flex justify-end">
+                <a href="#" className="text-xs text-violet-400 hover:text-violet-300 transition-colors">
+                  ¿Olvidaste tu contraseña?
+                </a>
+              </div>
             </div>
 
-            {/* Submit button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            <Button 
+              type="submit" 
+              className="w-full" 
+              size="lg"
+              isLoading={isLoading}
             >
-              {isLoading ? (
-                <>
-                  <span className="inline-block animate-spin">⏳</span>
-                  Iniciando sesión...
-                </>
-              ) : (
-                <>
-                  ▶️ Iniciar sesión
-                </>
-              )}
-            </button>
+              {!isLoading && <LogIn size={20} className="mr-2" />}
+              Iniciar Sesión
+            </Button>
           </form>
 
-          {/* Register link */}
-          <div className="mt-8 pt-6 border-t border-gray-700/50 text-center">
-            <p className="text-gray-400 text-sm">
-              ¿No tienes cuenta?{' '}
-              <Link
-                to="/register"
-                className="text-purple-400 hover:text-purple-300 font-semibold transition-colors"
-              >
-                Regístrate aquí
+          <div className="mt-8 text-center">
+            <p className="text-slate-400 text-sm">
+              ¿No tienes una cuenta?{' '}
+              <Link to="/register" className="text-violet-400 font-semibold hover:text-violet-300 transition-colors">
+                Regístrate
               </Link>
             </p>
           </div>
         </div>
-
-        {/* Footer info */}
-        <p className="text-center text-gray-500 text-xs mt-6">Seguro • Privado • Divertido</p>
-      </div>
+      </motion.div>
     </div>
   );
 }

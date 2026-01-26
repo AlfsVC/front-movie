@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { moviesService, favoritesService } from '../services/api';
-import { useAuthStore } from '../stores/authStore';
+import { Search, Flame, Calendar as CalendarIcon } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Input } from './ui/Input';
+import MovieCard from './MovieCard';
+import { cn } from '../lib/utils';
 
 interface Movie {
   id: number;
@@ -15,9 +19,6 @@ interface Movie {
 
 export default function Home() {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
-
   const [movies, setMovies] = useState<Movie[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -97,179 +98,100 @@ export default function Home() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  const handleNavigate = (path: string) => {
-    navigate(path);
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-gray-900/80 backdrop-blur-xl border-b border-gray-700/50">
-        <div className="max-w-7xl mx-auto px-4 py-4 md:py-5">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            {/* Logo */}
-            <div className="flex items-center gap-3">
-              <span className="text-4xl">🎬</span>
-              <h1 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">MovieMatch</h1>
-            </div>
-
-            {/* Navigation */}
-            <nav className="flex flex-wrap items-center gap-2 md:gap-4">
-              <button
-                onClick={() => handleNavigate('/favorites')}
-                className="px-4 py-2 rounded-lg bg-gray-800/50 hover:bg-purple-600/50 text-gray-300 hover:text-white transition-all duration-300 text-sm md:text-base"
-              >
-                ⭐ Favoritos
-              </button>
-              <button
-                onClick={() => handleNavigate('/matches')}
-                className="px-4 py-2 rounded-lg bg-gray-800/50 hover:bg-purple-600/50 text-gray-300 hover:text-white transition-all duration-300 text-sm md:text-base"
-              >
-                💑 Matches
-              </button>
-              <button
-                onClick={() => handleNavigate('/profile')}
-                className="px-4 py-2 rounded-lg bg-gray-800/50 hover:bg-purple-600/50 text-gray-300 hover:text-white transition-all duration-300 text-sm md:text-base"
-              >
-                👤 {user?.username || 'Perfil'}
-              </button>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 rounded-lg bg-red-600/50 hover:bg-red-700 text-white transition-all duration-300 text-sm md:text-base font-semibold"
-              >
-                🚪 Salir
-              </button>
-            </nav>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 py-8 md:py-12">
-        {/* Search Bar */}
-        <form onSubmit={handleSearch} className="mb-10 animate-fade-in">
-          <div className="flex flex-col md:flex-row gap-3">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="🔍 Busca una película..."
-              className="input-field flex-1 text-base"
+    <div className="space-y-8">
+      {/* Hero Section / Search */}
+      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-violet-900/50 to-fuchsia-900/50 p-8 md:p-12 text-center border border-white/10 shadow-2xl">
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1536440136628-849c177e76a1?q=80&w=2525&auto=format&fit=crop')] bg-cover bg-center opacity-10 mix-blend-overlay"></div>
+        <div className="relative z-10 max-w-2xl mx-auto space-y-6">
+          <h1 className="text-4xl md:text-5xl font-bold text-white">
+            Encuentra tu próxima <span className="text-gradient">película favorita</span>
+          </h1>
+          <p className="text-slate-300 text-lg">Explora miles de títulos y compártelos con tus amigos.</p>
+          
+          <form onSubmit={handleSearch} className="relative max-w-lg mx-auto">
+            <Input 
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar películas..." 
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/50 backdrop-blur-md h-14 pl-12 rounded-full shadow-xl focus:bg-white/20 transition-all"
+                icon={<Search className="text-white/70" />}
             />
-            <button
-              type="submit"
-              className="btn-primary px-8 whitespace-nowrap"
-            >
-              Buscar
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
+      </div>
 
-        {/* Tabs */}
-        {activeTab !== 'search' && (
-          <div className="flex gap-3 mb-10 flex-wrap">
-            <button
-              onClick={() => setActiveTab('popular')}
-              className={`px-6 py-3 rounded-lg font-semibold transition-all duration-300 ${
-                activeTab === 'popular'
-                  ? 'bg-gradient-to-r from-purple-600 to-purple-500 text-white shadow-lg'
-                  : 'bg-gray-800/50 text-gray-300 hover:bg-gray-700/50'
-              }`}
-            >
-              🔥 Populares
-            </button>
-            <button
-              onClick={() => setActiveTab('upcoming')}
-              className={`px-6 py-3 rounded-lg font-semibold transition-all duration-300 ${
-                activeTab === 'upcoming'
-                  ? 'bg-gradient-to-r from-purple-600 to-purple-500 text-white shadow-lg'
-                  : 'bg-gray-800/50 text-gray-300 hover:bg-gray-700/50'
-              }`}
-            >
-              🚀 Próximas
-            </button>
-          </div>
+      {/* Tabs */}
+      <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-2">
+        <button
+          onClick={() => setActiveTab('popular')}
+          className={cn(
+            "flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all whitespace-nowrap",
+            activeTab === 'popular'
+              ? "bg-white text-slate-900 shadow-lg shadow-white/10"
+              : "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-white"
+          )}
+        >
+          <Flame size={18} className={activeTab === 'popular' ? "text-orange-500" : ""} />
+          Populares
+        </button>
+        <button
+          onClick={() => setActiveTab('upcoming')}
+          className={cn(
+            "flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all whitespace-nowrap",
+            activeTab === 'upcoming'
+              ? "bg-white text-slate-900 shadow-lg shadow-white/10"
+              : "bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-white"
+          )}
+        >
+          <CalendarIcon size={18} className={activeTab === 'upcoming' ? "text-blue-500" : ""} />
+          Próximamente
+        </button>
+        {activeTab === 'search' && (
+            <div className="px-6 py-3 rounded-full bg-violet-600/20 text-violet-300 border border-violet-600/30 flex items-center gap-2">
+                <Search size={16} />
+                Resultados de búsqueda
+            </div>
         )}
+      </div>
 
-        {/* Loading State */}
-        {loading && (
-          <div className="text-center py-20">
-            <div className="inline-block text-5xl animate-spin mb-4">⏳</div>
-            <p className="text-gray-400 text-lg">Buscando películas increíbles...</p>
-          </div>
-        )}
-
-        {/* Movies Grid */}
-        {!loading && movies.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5 animate-fade-in">
-            {movies.map((movie) => (
-              <div
-                key={movie.id}
-                className="group card relative overflow-hidden cursor-pointer transform transition-all duration-300 hover:scale-110 hover:shadow-2xl"
-                onClick={() => handleNavigate(`/movie/${movie.id}`)}
-              >
-                {/* Image Container */}
-                <div className="relative aspect-[2/3] bg-gradient-to-br from-gray-700 to-gray-800 overflow-hidden rounded-lg">
-                  {movie.poster_path && (
-                    <img
-                      src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                      alt={movie.title}
-                      className="w-full h-full object-cover group-hover:scale-125 transition-transform duration-300"
-                      loading="lazy"
+      {/* Content Grid */}
+      {loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+          {[...Array(10)].map((_, i) => (
+            <div key={i} className="aspect-[2/3] rounded-2xl bg-slate-800/50 animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <AnimatePresence mode="wait">
+            {movies.length > 0 ? (
+                <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
+                >
+                {movies.map((movie) => (
+                    <MovieCard
+                    key={movie.id}
+                    movie={movie}
+                    isFavorite={favoriteIds.includes(movie.id)}
+                    onToggleFavorite={toggleFavorite}
+                    onClick={() => navigate(`/movie/${movie.id}`)}
                     />
-                  )}
-                  {!movie.poster_path && (
-                    <div className="w-full h-full flex items-center justify-center text-4xl bg-gray-700">
-                      🎬
+                ))}
+                </motion.div>
+            ) : (
+                <div className="text-center py-20">
+                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-800/50 mb-4">
+                        <Search size={32} className="text-slate-500" />
                     </div>
-                  )}
-
-                  {/* Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
-                    <h3 className="font-bold text-white text-sm line-clamp-2">{movie.title}</h3>
-                    <p className="text-xs text-gray-300 line-clamp-2 mt-1">{movie.overview}</p>
-                  </div>
-
-                  {/* Favorite Button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(movie.id);
-                    }}
-                    className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/80 rounded-lg transition-all duration-300 text-xl hover:scale-125"
-                  >
-                    {favoriteIds.includes(movie.id) ? '⭐' : '☆'}
-                  </button>
-
-                  {/* Rating Badge */}
-                  <div className="absolute bottom-2 left-2 bg-yellow-500/90 rounded-lg px-2 py-1 text-xs font-bold text-black">
-                    ⭐ {movie.vote_average.toFixed(1)}
-                  </div>
+                    <h3 className="text-xl font-medium text-white">No se encontraron películas</h3>
+                    <p className="text-slate-400 mt-2">Intenta con otra búsqueda o categoría</p>
                 </div>
-
-                {/* Info */}
-                <div className="p-3">
-                  <h3 className="font-semibold text-white text-sm line-clamp-2 group-hover:text-purple-400 transition-colors">{movie.title}</h3>
-                  <p className="text-xs text-gray-400 mt-1">{new Date(movie.release_date).getFullYear()}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && movies.length === 0 && (
-          <div className="text-center py-20">
-            <div className="text-6xl mb-4">🎭</div>
-            <p className="text-gray-400 text-lg">No se encontraron películas</p>
-            <p className="text-gray-500 text-sm mt-2">Intenta con otro término de búsqueda</p>
-          </div>
-        )}
-      </main>
+            )}
+        </AnimatePresence>
+      )}
     </div>
   );
 }

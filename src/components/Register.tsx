@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
+import { motion } from 'framer-motion';
+import { Mail, Lock, User, AlertCircle, ArrowRight } from 'lucide-react';
+import { Input } from './ui/Input';
+import { Button } from './ui/Button';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -42,180 +46,128 @@ export default function Register() {
       await register(formData.username, formData.email, formData.firstName, formData.lastName, formData.password);
       navigate('/');
     } catch (error: any) {
-      console.error('Register error:', error);
-      setValidationError(
-        error.response?.data?.error || 
-        error.response?.data?.message ||
-        'Error en el registro. Intenta con otro email o usuario.'
-      );
+        // Error handled
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
-      {/* Elementos decorativos */}
-      <div className="absolute top-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"></div>
+    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden bg-[#0f172a]">
+      {/* Animated Background */}
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-violet-600/10 rounded-full blur-[100px]" />
+        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-fuchsia-600/10 rounded-full blur-[100px]" />
+      </div>
 
-      <div className="w-full max-w-2xl z-10 animate-fade-in">
-        {/* Card principal */}
-        <div className="bg-gray-900/50 backdrop-blur-xl border border-gray-700/50 rounded-2xl shadow-2xl p-8 md:p-10">
-          {/* Header */}
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-2xl z-10"
+      >
+        <div className="glass rounded-3xl p-8 md:p-10 shadow-2xl border border-white/10">
           <div className="text-center mb-8">
-            <div className="inline-block mb-4 text-5xl">🎬</div>
-            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
-              MovieMatch
-            </h1>
-            <p className="text-gray-400 text-sm md:text-base">Únete a nuestra comunidad de cinéfilos</p>
+            <h1 className="text-3xl font-bold text-white mb-2">Crear Cuenta</h1>
+            <p className="text-slate-400">Únete a la comunidad de amantes del cine</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Error message */}
             {(error || validationError) && (
-              <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg text-sm animate-fade-in">
-                <span className="font-semibold">⚠️</span> {error || validationError}
-              </div>
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl flex items-center gap-2 text-sm"
+              >
+                <AlertCircle size={16} />
+                {error || validationError}
+              </motion.div>
             )}
 
-            {/* Username input */}
-            <div className="space-y-2">
-              <label htmlFor="username" className="block text-sm font-medium text-gray-300">
-                👤 Usuario
-              </label>
-              <input
-                id="username"
-                type="text"
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Input
+                label="Usuario"
                 name="username"
                 value={formData.username}
                 onChange={handleChange}
+                icon={<User size={18} />}
+                placeholder="usuario123"
                 required
-                className="input-field"
-                placeholder="tu_usuario"
-              />
-            </div>
-
-            {/* Email input */}
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-gray-300">
-                📧 Email
-              </label>
-              <input
-                id="email"
+                />
+                <Input
+                label="Email"
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
+                icon={<Mail size={18} />}
+                placeholder="hola@ejemplo.com"
                 required
-                className="input-field"
-                placeholder="tu@email.com"
+                />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <Input
+                label="Nombre"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                placeholder="Juan"
+                required
+              />
+              <Input
+                label="Apellido"
+                name="lastName"
+                value={formData.lastName}
+                onChange={handleChange}
+                placeholder="Pérez"
+                required
               />
             </div>
 
-            {/* Names row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label htmlFor="firstName" className="block text-sm font-medium text-gray-300">
-                  ✍️ Nombre
-                </label>
-                <input
-                  id="firstName"
-                  type="text"
-                  name="firstName"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  required
-                  className="input-field"
-                  placeholder="Juan"
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="lastName" className="block text-sm font-medium text-gray-300">
-                  👨‍👩‍👧 Apellido
-                </label>
-                <input
-                  id="lastName"
-                  type="text"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  required
-                  className="input-field"
-                  placeholder="Pérez"
-                />
-              </div>
-            </div>
-
-            {/* Password input */}
-            <div className="space-y-2">
-              <label htmlFor="password" className="block text-sm font-medium text-gray-300">
-                🔒 Contraseña
-              </label>
-              <input
-                id="password"
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Input
+                label="Contraseña"
                 type="password"
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
-                required
-                className="input-field"
+                icon={<Lock size={18} />}
                 placeholder="••••••••"
-              />
-              <p className="text-xs text-gray-500">Mínimo 6 caracteres</p>
-            </div>
-
-            {/* Confirm password input */}
-            <div className="space-y-2">
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-300">
-                ✅ Confirmar contraseña
-              </label>
-              <input
-                id="confirmPassword"
+                required
+                />
+                <Input
+                label="Confirmar"
                 type="password"
                 name="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
-                required
-                className="input-field"
+                icon={<Lock size={18} />}
                 placeholder="••••••••"
-              />
+                required
+                />
             </div>
 
-            {/* Submit button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-6"
-            >
-              {isLoading ? (
-                <>
-                  <span className="inline-block animate-spin">⏳</span>
-                  Registrando...
-                </>
-              ) : (
-                <>
-                  ▶️ Crear cuenta
-                </>
-              )}
-            </button>
+            <div className="pt-4">
+                <Button 
+                type="submit" 
+                className="w-full" 
+                size="lg"
+                isLoading={isLoading}
+                >
+                {!isLoading && <ArrowRight size={20} className="mr-2" />}
+                Registrarse
+                </Button>
+            </div>
           </form>
 
-          {/* Login link */}
-          <div className="mt-8 pt-6 border-t border-gray-700/50 text-center">
-            <p className="text-gray-400 text-sm">
-              ¿Ya tienes cuenta?{' '}
-              <Link
-                to="/login"
-                className="text-purple-400 hover:text-purple-300 font-semibold transition-colors"
-              >
-                Inicia sesión aquí
+          <div className="mt-8 text-center">
+            <p className="text-slate-400 text-sm">
+              ¿Ya tienes una cuenta?{' '}
+              <Link to="/login" className="text-violet-400 font-semibold hover:text-violet-300 transition-colors">
+                Inicia Sesión
               </Link>
             </p>
           </div>
         </div>
-
-        {/* Footer info */}
-        <p className="text-center text-gray-500 text-xs mt-6">Seguro • Privado • Divertido</p>
-      </div>
+      </motion.div>
     </div>
   );
 }

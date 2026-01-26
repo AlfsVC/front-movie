@@ -5,7 +5,8 @@ import Login from './components/Login';
 import Register from './components/Register';
 import Home from './components/Home';
 import Favorites from './components/Favorites';
-import './App.css';
+import Layout from './components/Layout';
+import './App.css'; // Keeping for any legacy styles, but index.css overrides most
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((state) => state.user);
@@ -15,7 +16,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" />;
   }
 
-  return <>{children}</>;
+  return <Layout>{children}</Layout>;
 }
 
 function App() {
@@ -46,9 +47,11 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* Fallback route */}
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </Router>
   );
 }
 
-export default App
+export default App;
