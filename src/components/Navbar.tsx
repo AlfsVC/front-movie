@@ -58,14 +58,18 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-4">
             {user ? (
               <>
-                <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-900/50 border border-slate-800">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-bold">
-                    {(user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()}
+                <Link to="/profile" className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-900/50 border border-slate-800 hover:bg-slate-800 transition-colors">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-bold overflow-hidden">
+                    {user.profileImage ? (
+                      <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover" />
+                    ) : (
+                      (user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()
+                    )}
                   </div>
                   <span className="text-sm font-medium text-slate-300">
                     {user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.username || 'Usuario'}
                   </span>
-                </div>
+                </Link>
                 <Button variant="ghost" size="sm" onClick={handleLogout} className="text-slate-400 hover:text-red-400">
                   <LogOut size={18} />
                 </Button>

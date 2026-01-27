@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '../stores/authStore';
-import { matchesService, usersService, watchedService, authService, notificationService, notesService } from '../services/api';
+import { matchesService, usersService, watchedService, authService, notificationService } from '../services/api';
 import { normalizeMovie } from '../utils/movieMapper';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Heart, Eye, MessageCircle, Plus, X, Play, Check, Copy, Share2, Bell, BellRing, Shuffle, StickyNote, Trash2 } from 'lucide-react';
+import { Users, Heart, Eye, MessageCircle, Plus, X, Play, Check, Copy, Share2, Bell, BellRing, Shuffle, StickyNote, Trash2, Camera } from 'lucide-react';
 
 interface User {
   id: string;
@@ -19,6 +19,7 @@ interface Match {
   user2Id: string;
   status: 'pending' | 'accepted' | 'rejected' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
   createdAt: string;
+  backgroundImage?: string;
   user1?: User;
   user2?: User;
 }
@@ -93,6 +94,23 @@ export default function Matches() {
     
     return () => clearInterval(interval);
   }, [activeTab]);
+
+  // Sincronizar selectedMatch con la lista de matches actualizada (para cambios en tiempo real)
+  useEffect(() => {
+    if (selectedMatch) {
+      const updatedMatch = matches.find(m => m.id === selectedMatch.id);
+      if (updatedMatch) {
+        // Si hay cambios relevantes (como el fondo), actualizamos el selectedMatch
+        if (updatedMatch.backgroundImage !== selectedMatch.backgroundImage || 
+            updatedMatch.status !== selectedMatch.status) {
+          setSelectedMatch(prev => ({
+            ...prev!,
+            ...updatedMatch
+          }));
+        }
+      }
+    }
+  }, [matches]);
 
   const loadNotifications = async () => {
     try {
@@ -330,8 +348,15 @@ export default function Matches() {
   const loadNotes = async (matchId: string, movieId: number) => {
     try {
       setLoadingNotes(true);
-      const res = await notesService.get(matchId, movieId);
-      setNotes(res.data || []);
+      const res = await matchesService.getNotes(matchId);
+      // Filtrar las notas para la película seleccionada si es necesario
+      // O si el backend devuelve todas, filtrar aquí.
+      // Asumamos que queremos mostrar las de esta película específica
+      // Ojo: getNotes en api.ts llama a /matches/:matchId/notes que devuelve todas las notas del match.
+      // Deberíamos filtrar por movieId aquí.
+      const allNotes = res.data || [];
+      const movieNotes = allNotes.filter((n: any) => n.movieId === movieId);
+      setNotes(movieNotes);
     } catch (err) {
       console.error('Error cargando notas:', err);
     } finally {
@@ -342,7 +367,7 @@ export default function Matches() {
   const handleAddNote = async () => {
     if (!newNote.trim() || !selectedMatch || !selectedMovieForNotes) return;
     try {
-      await notesService.add(selectedMatch.id, selectedMovieForNotes.id, newNote);
+      await matchesService.addNote(selectedMatch.id, selectedMovieForNotes.id, newNote);
       setNewNote('');
       await loadNotes(selectedMatch.id, selectedMovieForNotes.id);
     } catch (err) {
@@ -352,7 +377,8 @@ export default function Matches() {
 
   const handleDeleteNote = async (noteId: string) => {
     try {
-      await notesService.delete(noteId);
+      if (!selectedMatch) return;
+      await matchesService.deleteNote(selectedMatch.id, noteId);
       if (selectedMatch && selectedMovieForNotes) {
         await loadNotes(selectedMatch.id, selectedMovieForNotes.id);
       }
@@ -366,6 +392,30 @@ export default function Matches() {
     setSelectedMovieForNotes(movie);
     setShowNotesModal(true);
     loadNotes(selectedMatch.id, movie.id);
+  };
+
+  const handleBackgroundUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedMatch) return;
+
+    try {
+      const formData = new FormData();
+      formData.append('backgroundImage', file);
+
+      const res = await matchesService.updateBackground(selectedMatch.id, formData);
+      
+      // Actualizar estado local para reflejar cambio inmediato
+      // Añadimos un timestamp para evitar cache del navegador
+      const newBgUrl = `${res.data.backgroundImage}?t=${Date.now()}`;
+      
+      const updatedMatch = { ...selectedMatch, backgroundImage: newBgUrl };
+      setSelectedMatch(updatedMatch);
+      
+      // Actualizar en la lista de matches
+      setMatches(prev => prev.map(m => m.id === updatedMatch.id ? updatedMatch : m));
+    } catch (error) {
+      console.error('Error uploading background:', error);
+    }
   };
 
   return (
@@ -732,7 +782,6 @@ export default function Matches() {
                     >
                       {matches.filter(m => m.status?.toUpperCase() === 'ACCEPTED').map((match) => {
                         const partner = match.user1Id !== currentUser?.id ? match.user1 : match.user2;
-                        
                         return (
                           <motion.div
                             key={match.id}
@@ -749,8 +798,14 @@ export default function Matches() {
                           >
                             <div className="flex items-center justify-between mb-4">
                               <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center text-white font-bold">
-                                  {partner?.firstName?.charAt(0).toUpperCase() || partner?.username?.charAt(0).toUpperCase() || 'U'}
+                                <div className="w-10 h-10 rounded-full border-2 border-green-500/70 bg-slate-900 overflow-hidden flex items-center justify-center text-white font-bold">
+                                  {partner?.profileImage ? (
+                                    <img src={partner.profileImage} alt={partner.username || 'Match'} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-green-500 to-emerald-500">
+                                      {(partner?.firstName?.charAt(0) || partner?.username?.charAt(0) || 'U').toUpperCase()}
+                                    </div>
+                                  )}
                                 </div>
                                 <span className="text-white font-semibold">
                                   {partner?.firstName && partner?.lastName 
@@ -811,49 +866,84 @@ export default function Matches() {
                       <motion.div
                           initial={{ opacity: 0, scale: 0.9 }}
                           animate={{ opacity: 1, scale: 1 }}
-                          className="bg-gradient-to-br from-slate-900/50 to-slate-800/50 border border-slate-700 rounded-xl overflow-hidden p-8 text-center"
+                          className="relative border border-slate-700 rounded-xl overflow-hidden bg-slate-950/80"
                       >
-                          <div className="flex justify-center items-center gap-8 mb-8">
-                               {/* User 1 Avatar */}
-                              <div className="flex flex-col items-center gap-2">
-                                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-violet-500/30">
-                                  {currentUser?.firstName?.charAt(0).toUpperCase() || 'Y'}
-                                  </div>
-                                  <p className="text-white font-medium">Tú</p>
-                              </div>
-                              
-                              <Heart className="w-12 h-12 text-rose-500 fill-rose-500 animate-pulse" />
-
-                               {/* User 2 Avatar */}
-                              <div className="flex flex-col items-center gap-2">
-                                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-emerald-500/30">
-                                  {(() => {
-                                      const partner = selectedMatch.user1Id !== currentUser?.id ? selectedMatch.user1 : selectedMatch.user2;
-                                      return partner?.firstName?.charAt(0).toUpperCase() || partner?.username?.charAt(0).toUpperCase() || 'P';
-                                  })()}
-                                  </div>
-                                  <p className="text-white font-medium">
-                                  {(() => {
-                                      const partner = selectedMatch.user1Id !== currentUser?.id ? selectedMatch.user1 : selectedMatch.user2;
-                                      return partner?.firstName || partner?.username || 'Pareja';
-                                  })()}
-                                  </p>
-                              </div>
+                          <div 
+                              className="absolute inset-0 bg-cover bg-center opacity-30 transition-all duration-500"
+                              style={{ 
+                                  backgroundImage: `url(${selectedMatch.backgroundImage || 'https://images.unsplash.com/photo-1517602302552-471fe67acf66?q=80&w=2070&auto=format&fit=crop'})` 
+                              }} 
+                          />
+                          <div className="absolute top-4 right-4 z-10">
+                              <label className="p-2 bg-slate-900/50 hover:bg-slate-900 text-white rounded-full cursor-pointer transition-colors backdrop-blur-sm border border-white/10 block" title="Cambiar fondo">
+                                  <Camera size={20} />
+                                  <input 
+                                      type="file" 
+                                      accept="image/*" 
+                                      className="hidden" 
+                                      onChange={handleBackgroundUpload}
+                                  />
+                              </label>
                           </div>
+                          <div className="relative p-8 text-center">
+                              <div className="flex justify-center items-center gap-8 mb-8">
+                                  <div className="flex flex-col items-center gap-2">
+                                      <div className="w-20 h-20 rounded-full border-4 border-slate-900 bg-slate-800 overflow-hidden shadow-lg shadow-violet-500/30">
+                                          {currentUser?.profileImage ? (
+                                              <img src={currentUser.profileImage} alt={currentUser.username || 'Tú'} className="w-full h-full object-cover" />
+                                          ) : (
+                                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white text-2xl font-bold">
+                                                  {(currentUser?.firstName?.charAt(0) || currentUser?.username?.charAt(0) || 'Y').toUpperCase()}
+                                              </div>
+                                          )}
+                                      </div>
+                                      <p className="text-white font-medium">Tú</p>
+                                  </div>
+                                  
+                                  <Heart className="w-12 h-12 text-rose-500 fill-rose-500 animate-pulse" />
 
-                          <h3 className="text-2xl font-bold text-white mb-2">Colección Combinada</h3>
-                          <p className="text-slate-400 mb-8 max-w-md mx-auto">
-                              ¡Tienen {commonMovies.length} películas para elegir! Explora el catálogo o deja que el destino decida.
-                          </p>
+                                  <div className="flex flex-col items-center gap-2">
+                                      <div className="w-20 h-20 rounded-full border-4 border-slate-900 bg-slate-800 overflow-hidden shadow-lg shadow-emerald-500/30">
+                                          {(() => {
+                                              const partner = selectedMatch.user1Id !== currentUser?.id ? selectedMatch.user1 : selectedMatch.user2;
+                                              if (partner?.profileImage) {
+                                                  return (
+                                                      <img src={partner.profileImage} alt={partner.username || 'Match'} className="w-full h-full object-cover" />
+                                                  );
+                                              }
+                                              const initial = (partner?.firstName?.charAt(0) || partner?.username?.charAt(0) || 'P').toUpperCase();
+                                              return (
+                                                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white text-2xl font-bold">
+                                                      {initial}
+                                                  </div>
+                                              );
+                                          })()}
+                                      </div>
+                                      <p className="text-white font-medium">
+                                      {(() => {
+                                          const partner = selectedMatch.user1Id !== currentUser?.id ? selectedMatch.user1 : selectedMatch.user2;
+                                          return partner?.firstName && partner?.lastName
+                                              ? `${partner.firstName} ${partner.lastName}`
+                                              : partner?.username || 'Pareja';
+                                      })()}
+                                      </p>
+                                  </div>
+                              </div>
 
-                          <button
-                              onClick={pickRandomMovie}
-                              className="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-white transition-all duration-200 bg-gradient-to-r from-violet-600 to-fuchsia-600 font-lg rounded-full hover:scale-105 hover:shadow-xl hover:shadow-violet-500/30 focus:outline-none ring-offset-2 focus:ring-2 ring-violet-400"
-                          >
-                              <Play className="mr-2 -ml-1 w-6 h-6 fill-current" />
-                              Elegir al azar
-                              <div className="absolute inset-0 rounded-full ring-2 ring-white/20 group-hover:ring-white/40 transition-all" />
-                          </button>
+                              <h3 className="text-2xl font-bold text-white mb-2">Colección Combinada</h3>
+                              <p className="text-slate-200 mb-8 max-w-md mx-auto">
+                                  ¡Tienen {commonMovies.length} películas para elegir! Explora el catálogo o deja que el destino decida.
+                              </p>
+
+                              <button
+                                  onClick={pickRandomMovie}
+                                  className="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-white transition-all duration-200 bg-gradient-to-r from-violet-600 to-fuchsia-600 font-lg rounded-full hover:scale-105 hover:shadow-xl hover:shadow-violet-500/30 focus:outline-none ring-offset-2 focus:ring-2 ring-violet-400"
+                              >
+                                  <Play className="mr-2 -ml-1 w-6 h-6 fill-current" />
+                                  Elegir al azar
+                                  <div className="absolute inset-0 rounded-full ring-2 ring-white/20 group-hover:ring-white/40 transition-all" />
+                              </button>
+                          </div>
                       </motion.div>
 
                       {/* Catalog Grid */}

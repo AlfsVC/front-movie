@@ -6,9 +6,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 // Interceptor para agregar el token JWT
@@ -99,7 +96,20 @@ export const matchesService = {
   reject: (matchId: string) =>
     api.put(`/matches/${matchId}/reject`),
   getCommonMovies: (matchId: string) =>
-    api.get(`/matches/${matchId}/common-movies`),
+    api.get(`/matches/${matchId}/common`),
+  getRandomMovie: (matchId: string) =>
+    api.get(`/matches/${matchId}/random`).then(res => ({
+      ...res,
+      data: normalizeMovie(res.data)
+    } as any)),
+  updateBackground: (matchId: string, data: FormData) =>
+    api.put(`/matches/${matchId}/background`, data),
+  getNotes: (matchId: string) =>
+    api.get(`/matches/${matchId}/notes`),
+  addNote: (matchId: string, movieId: number, note: string) =>
+    api.post(`/matches/${matchId}/notes`, { movieId, note }),
+  deleteNote: (matchId: string, noteId: string) =>
+    api.delete(`/matches/${matchId}/notes/${noteId}`),
 };
 
 // Watched endpoints
@@ -115,20 +125,6 @@ export const watchedService = {
     api.get(`/watched/match/${matchId}/stats`),
 };
 
-// Users endpoints
-export const usersService = {
-  getProfile: () => api.get('/users/profile'),
-  updateProfile: (data: any) =>
-    api.put('/users/profile', data),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    api.post('/users/change-password', { currentPassword, newPassword }),
-  getStats: () => api.get('/users/stats'),
-  search: (query: string) =>
-    api.get('/users/search', { params: { query } }),
-  deleteAccount: () =>
-    api.delete('/users/account'),
-};
-
 // Notifications endpoints
 export const notificationService = {
   getAll: () => api.get('/notifications'),
@@ -140,14 +136,26 @@ export const notificationService = {
     api.delete(`/notifications/${notificationId}`),
 };
 
-// Notes endpoints
-export const notesService = {
-  get: (matchId: string, movieId?: number) =>
-    api.get('/notes', { params: { matchId, movieId } }),
-  add: (matchId: string, movieId: number, note: string) =>
-    api.post('/notes', { matchId, movieId, note }),
-  delete: (noteId: string) =>
-    api.delete(`/notes/${noteId}`),
+// Users endpoints
+export const usersService = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: FormData | {
+    username?: string;
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    bio?: string;
+    profileImage?: string;
+  }) => {
+    // Si es FormData, dejar que el navegador configure el Content-Type (multipart/form-data)
+    if (data instanceof FormData) {
+      return api.put('/users/profile', data);
+    }
+    return api.put('/users/profile', data);
+  },
+  changePassword: (data: any) => api.post('/users/change-password', data),
+  getStats: () => api.get('/users/stats'),
+  search: (query: string) => api.get('/users/search', { params: { q: query } }),
 };
 
 export default api;

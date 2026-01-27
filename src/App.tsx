@@ -7,6 +7,7 @@ import Home from './components/Home';
 import Favorites from './components/Favorites';
 import MovieDetail from './components/MovieDetail';
 import Matches from './components/Matches';
+import Profile from './components/Profile';
 import Layout from './components/Layout';
 import './App.css'; // Keeping for any legacy styles, but index.css overrides most
 
@@ -74,6 +75,14 @@ function App() {
           element={
             <ProtectedRoute>
               <MovieDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
             </ProtectedRoute>
           }
         />

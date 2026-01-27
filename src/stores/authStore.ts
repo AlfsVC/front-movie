@@ -7,6 +7,9 @@ interface User {
   email: string;
   firstName: string;
   lastName: string;
+  profileImage?: string;
+  backgroundImage?: string;
+  bio?: string;
 }
 
 interface AuthStore {
@@ -20,6 +23,7 @@ interface AuthStore {
   logout: () => void;
   checkAuth: () => Promise<void>;
   initializeAuth: () => Promise<void>;
+  updateUser: (userData: Partial<User>) => void;
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => ({
@@ -28,6 +32,15 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   isLoading: false,
   isInitializing: true,
   error: null,
+
+  updateUser: (userData) => {
+    const currentUser = get().user;
+    if (currentUser) {
+      const updatedUser = { ...currentUser, ...userData };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      set({ user: updatedUser });
+    }
+  },
 
   register: async (username, email, firstName, lastName, password) => {
     set({ isLoading: true, error: null });
@@ -41,6 +54,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         email: user.email || email || '',
         firstName: user.firstName || firstName || '',
         lastName: user.lastName || lastName || '',
+        profileImage: user.profileImage || '',
+        backgroundImage: user.backgroundImage || '',
+        bio: user.bio || '',
       };
       
       localStorage.setItem('token', token);
@@ -67,6 +83,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         email: user.email || email || '',
         firstName: user.firstName || user.first_name || '',
         lastName: user.lastName || user.last_name || '',
+        profileImage: user.profileImage || '',
+        backgroundImage: user.backgroundImage || '',
+        bio: user.bio || '',
       };
       
       console.log('Login successful, saving user:', userData);
@@ -107,6 +126,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         email: userData.email || '',
         firstName: userData.firstName || userData.first_name || '',
         lastName: userData.lastName || userData.last_name || '',
+        profileImage: userData.profileImage || '',
+        backgroundImage: userData.backgroundImage || '',
+        bio: userData.bio || '',
       };
       
       console.log('User data from server:', user);
