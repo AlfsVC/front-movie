@@ -18,7 +18,7 @@ interface AuthStore {
   isLoading: boolean;
   isInitializing: boolean;
   error: string | null;
-  register: (username: string, email: string, firstName: string, lastName: string, password: string) => Promise<void>;
+  register: (username: string, email: string, firstName: string, lastName: string, password: string, invitationCode?: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   checkAuth: () => Promise<void>;
@@ -42,10 +42,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 
-  register: async (username, email, firstName, lastName, password) => {
+  register: async (username, email, firstName, lastName, password, invitationCode) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await authService.register(username, email, firstName, lastName, password);
+      const response = await authService.register(username, email, firstName, lastName, password, invitationCode);
       const { token, user } = response.data;
       
       const userData = {

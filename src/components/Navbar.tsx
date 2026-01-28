@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../stores/authStore';
-import { Film, Heart, Users, LogOut, User, Menu, X } from 'lucide-react';
+import { Film, Heart, Users, LogOut, Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './ui/Button';
 import { cn } from '../lib/utils';

@@ -24,7 +24,7 @@ export default function MovieDetail() {
   const [movie, setMovie] = useState<Movie | null>(null);
   const [loading, setLoading] = useState(true);
   const [isFavorite, setIsFavorite] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadMovieDetails();
@@ -159,7 +159,7 @@ export default function MovieDetail() {
                   {movie.title}
                 </h1>
                 <p className="text-gray-400 text-lg">
-                  {new Date(movie.releaseDate || movie.release_date).getFullYear()}
+                  {(movie.releaseDate || movie.release_date) ? new Date((movie.releaseDate || movie.release_date) as string).getFullYear() : ''}
                 </p>
               </div>
 
@@ -176,11 +176,11 @@ export default function MovieDetail() {
                 <div>
                   <p className="text-gray-400 text-sm">Fecha de estreno</p>
                   <p className="text-white text-lg font-semibold">
-                    {new Date(movie.releaseDate || movie.release_date).toLocaleDateString('es-ES', {
+                    {(movie.releaseDate || movie.release_date) ? new Date((movie.releaseDate || movie.release_date) as string).toLocaleDateString('es-ES', {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric'
-                    })}
+                    }) : 'Fecha desconocida'}
                   </p>
                 </div>
                 {movie.runtime && (
