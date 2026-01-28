@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
-import { matchesService, usersService, watchedService, authService, notificationService } from '../services/api';
-import { normalizeMovie } from '../utils/movieMapper';
+import { matchesService, usersService, watchedService, authService, notificationService, friendsService } from '../services/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Heart, Eye, MessageCircle, Plus, X, Play, Check, Copy, Share2, Bell, BellRing, Shuffle, StickyNote, Trash2, Camera } from 'lucide-react';
+import Chat from './Chat';
 
 interface User {
   id: string;
@@ -11,6 +12,8 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
+  profileImage?: string;
+  backgroundImage?: string;
 }
 
 interface Match {
@@ -39,7 +42,7 @@ interface Movie {
 
 interface Notification {
   id: string;
-  type: 'MATCH_REQUEST' | 'MATCH_ACCEPTED' | 'MOVIE_WATCHED';
+  type: 'MATCH_REQUEST' | 'MATCH_ACCEPTED' | 'MOVIE_WATCHED' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPTED';
   title: string;
   message: string;
   read: boolean;
@@ -49,11 +52,12 @@ interface Notification {
 
 export default function Matches() {
   const { user: currentUser } = useAuthStore();
-  const [activeTab, setActiveTab] = useState<'explore' | 'matches' | 'watched'>('explore');
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'explore' | 'matches' | 'watched' | 'friends'>('explore');
   const [matches, setMatches] = useState<Match[]>([]);
   const [commonMovies, setCommonMovies] = useState<Movie[]>([]);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
-  const [viewMode, setViewMode] = useState<'dashboard' | 'movie'>('dashboard');
+  const [viewMode, setViewMode] = useState<'dashboard' | 'movie' | 'chat'>('dashboard');
   const [currentMovieIndex, setCurrentMovieIndex] = useState(0);
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -63,207 +67,154 @@ export default function Matches() {
   const [copySuccess, setCopySuccess] = useState(false);
   const [invitationInput, setInvitationInput] = useState<string>('');
   const [invitationError, setInvitationError] = useState<string>('');
-  
-  // Estados para notificaciones
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [friends, setFriends] = useState<any[]>([]);
+  const [friendRequests, setFriendRequests] = useState<any[]>([]);
+  const [friendSearchResults, setFriendSearchResults] = useState<User[]>([]);
+  const [friendSearchQuery, setFriendSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [newMatchAnimation, setNewMatchAnimation] = useState(false);
-
-  // Estados para notas
-  const [showNotesModal, setShowNotesModal] = useState(false);
-  const [selectedMovieForNotes, setSelectedMovieForNotes] = useState<any>(null);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [newMatchAnimation] = useState(false);
+  const [outgoingFriendRequests, setOutgoingFriendRequests] = useState<string[]>([]);
+  const [selectedFriend, setSelectedFriend] = useState<any | null>(null);
+  const [loadingNotes, setLoadingNotes] = useState(false);
   const [notes, setNotes] = useState<any[]>([]);
   const [newNote, setNewNote] = useState('');
-  const [loadingNotes, setLoadingNotes] = useState(false);
+  const [selectedMovieForNotes, setSelectedMovieForNotes] = useState<any | null>(null);
+  const [showNotesModal, setShowNotesModal] = useState(false);
 
-  useEffect(() => {
-    loadMatches();
-    loadInvitationCode();
-    loadNotifications();
-    
-    if (activeTab === 'watched') {
-      loadWatchedMovies();
-    }
-    
-    // Polling de notificaciones y matches cada 3 segundos
-    const interval = setInterval(() => {
-      loadMatches();
-      loadNotifications();
-    }, 3000);
-    
-    return () => clearInterval(interval);
-  }, [activeTab]);
-
-  // Sincronizar selectedMatch con la lista de matches actualizada (para cambios en tiempo real)
-  useEffect(() => {
-    if (selectedMatch) {
-      const updatedMatch = matches.find(m => m.id === selectedMatch.id);
-      if (updatedMatch) {
-        // Si hay cambios relevantes (como el fondo), actualizamos el selectedMatch
-        if (updatedMatch.backgroundImage !== selectedMatch.backgroundImage || 
-            updatedMatch.status !== selectedMatch.status) {
-          setSelectedMatch(prev => ({
-            ...prev!,
-            ...updatedMatch
-          }));
-        }
-      }
-    }
-  }, [matches]);
-
-  const loadNotifications = async () => {
-    try {
-      const res = await notificationService.getAll();
-      const newNotifications = res.data || [];
-      
-      // Detectar nuevas notificaciones de match
-      const hasNewMatchRequest = newNotifications.some(
-        (n: Notification) => !n.read && n.type === 'MATCH_REQUEST' &&
-        !notifications.find(old => old.id === n.id)
-      );
-      
-      if (hasNewMatchRequest) {
-        setNewMatchAnimation(true);
-        setTimeout(() => setNewMatchAnimation(false), 2000);
-        
-        // Mostrar notificación del navegador si está permitido
-        if (Notification.permission === 'granted') {
-          new Notification('Nueva solicitud de match', {
-            body: 'Tienes una nueva solicitud de match',
-            icon: '/icon.png'
-          });
-        }
-      }
-      
-      setNotifications(newNotifications);
-      setUnreadCount(newNotifications.filter((n: Notification) => !n.read).length);
-    } catch (err) {
-      console.error('Error cargando notificaciones:', err);
-    }
-  };
-
-  const markNotificationAsRead = async (notificationId: string) => {
-    try {
-      await notificationService.markAsRead(notificationId);
-      await loadNotifications();
-    } catch (err) {
-      console.error('Error marcando notificación como leída:', err);
-    }
-  };
-
-  const markAllAsRead = async () => {
-    try {
-      await notificationService.markAllAsRead();
-      await loadNotifications();
-    } catch (err) {
-      console.error('Error marcando todas como leídas:', err);
-    }
-  };
-
-  const loadInvitationCode = async () => {
-    try {
-      const res = await authService.getInvitationCode();
-      setInvitationCode(res.data.invitationCode);
-    } catch (err) {
-      console.error('Error cargando código de invitación:', err);
-    }
-  };
-
-  const copyCodeToClipboard = async () => {
-    try {
-      await navigator.clipboard.writeText(invitationCode);
-      setCopySuccess(true);
-      setTimeout(() => setCopySuccess(false), 2000);
-    } catch (err) {
-      console.error('Error copiando código:', err);
-    }
-  };
-
-  const sendInvitationByCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setInvitationError('');
-    
-    if (!invitationInput.trim()) {
-      setInvitationError('Ingresa un código de invitación');
-      return;
-    }
-
-    try {
-      setInviteLoading(true);
-      const validationRes = await authService.validateInvitationCode(invitationInput);
-      const targetUser = validationRes.data.user;
-      await matchesService.createWithUsername(targetUser.username);
-      
-      setInvitationInput('');
-      setInvitationError('');
-      await loadMatches();
-      
-      // Mostrar mensaje de éxito
-      alert('¡Invitación enviada con éxito!');
-    } catch (err: any) {
-      setInvitationError(err.response?.data?.error || 'Código de invitación inválido');
-    } finally {
-      setInviteLoading(false);
-    }
-  };
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const loadMatches = async () => {
     try {
       const res = await matchesService.getAll();
       setMatches(res.data || []);
+    } catch (err) {}
+  };
+
+  const loadFriends = async () => {
+    try {
+      const res = await friendsService.getAll();
+      setFriends(res.data || []);
+    } catch (err) {}
+  };
+
+  const loadFriendRequests = async () => {
+    try {
+      const res = await friendsService.getRequests();
+      setFriendRequests(res.data || []);
+    } catch (err) {}
+  };
+
+  const loadNotifications = async () => {
+    try {
+      const res = await notificationService.getAll();
+      setNotifications(res.data || []);
+    } catch (err) {}
+  };
+
+  useEffect(() => {
+    loadMatches();
+    loadFriends();
+    loadFriendRequests();
+    loadNotifications();
+    authService.getInvitationCode().then((res) => {
+      const data = (res as any).data;
+      const code = (data?.invitationCode ?? data?.code ?? (typeof data === 'string' ? data : '')) as string;
+      setInvitationCode(code);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      loadMatches();
+      loadFriends();
+      loadFriendRequests();
+      loadNotifications();
+    }, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    setOutgoingFriendRequests((prev) => prev.filter((u) => !friends.some((f: any) => f.partner?.username === u)));
+  }, [friends]);
+
+  const markNotificationAsRead = async (id: string) => {
+    try {
+      await notificationService.markAsRead(id);
+      await loadNotifications();
+    } catch (err) {}
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      await notificationService.markAllAsRead();
     } catch (err) {
-      console.error('Error cargando matches:', err);
+      console.error('Error marking all as read:', err);
+      loadNotifications();
     }
   };
 
-  const loadCommonMovies = async (matchId: string) => {
-    try {
-      const res = await matchesService.getCommonMovies(matchId);
-      const movies = res.data.map(normalizeMovie);
-      // Ordenar por ID para asegurar consistencia entre usuarios
-      movies.sort((a: Movie, b: Movie) => a.id - b.id);
-      setCommonMovies(movies);
-      setCurrentMovieIndex(0);
-    } catch (err) {
-      console.error('Error cargando películas en común:', err);
+  const toggleNotifications = () => {
+    if (!showNotifications && unreadCount > 0) {
+      markAllAsRead();
     }
-  };
-
-  const loadWatchedMovies = async (matchId?: string) => {
-    const id = matchId || selectedMatch?.id;
-    if (!id) return;
-    try {
-      const res = await watchedService.getAll(id);
-      setWatchedMovies(res.data || []);
-    } catch (err) {
-      console.error('Error cargando películas vistas:', err);
-    }
+    setShowNotifications(!showNotifications);
   };
 
   const searchUsers = async (query: string) => {
-    if (!query.trim()) {
-      setUsers([]);
-      return;
-    }
     try {
+      if (!query.trim()) {
+        setUsers([]);
+        return;
+      }
       const res = await usersService.search(query);
       setUsers(res.data || []);
-    } catch (err) {
-      console.error('Error buscando usuarios:', err);
-    }
+    } catch (err) {}
   };
 
   const sendInvite = async (targetUserId: string) => {
     try {
       setInviteLoading(true);
       await matchesService.create(targetUserId);
-      setSearchQuery('');
-      setUsers([]);
       await loadMatches();
-      alert('¡Invitación enviada con éxito!');
     } catch (err) {
-      console.error('Error enviando invitación:', err);
+      setInvitationError('Error al enviar invitación');
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
+  const copyCodeToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(invitationCode || '');
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 1500);
+    } catch (err) {}
+  };
+
+  const sendInvitationByCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setInviteLoading(true);
+      setInvitationError('');
+      const code = invitationInput.trim();
+      if (!code) {
+        setInvitationError('Ingresa un código válido');
+        return;
+      }
+      const res = await authService.validateInvitationCode(code);
+      const data = (res as any).data || {};
+      const targetUsername = data.username || data.user?.username || data.targetUsername;
+      if (!targetUsername) {
+        setInvitationError('Código inválido');
+        return;
+      }
+      await matchesService.createWithUsername(targetUsername);
+      setInvitationInput('');
+      await loadMatches();
+    } catch (err: any) {
+      setInvitationError(err?.response?.data?.error || 'No se pudo enviar la invitación');
     } finally {
       setInviteLoading(false);
     }
@@ -272,76 +223,118 @@ export default function Matches() {
   const acceptMatch = async (matchId: string) => {
     try {
       await matchesService.accept(matchId);
-      const match = matches.find(m => m.id === matchId);
-      if (match) {
-        setSelectedMatch(match);
-        await loadCommonMovies(matchId);
-      }
       await loadMatches();
-      await loadNotifications();
-    } catch (err) {
-      console.error('Error aceptando match:', err);
-    }
+    } catch (err) {}
   };
 
   const rejectMatch = async (matchId: string) => {
     try {
       await matchesService.reject(matchId);
-      setSelectedMatch(null);
       await loadMatches();
-      await loadNotifications();
-    } catch (err) {
-      console.error('Error rechazando match:', err);
-    }
+    } catch (err) {}
+  };
+
+  const loadCommonMovies = async (matchId: string) => {
+    try {
+      const res = await matchesService.getCommonMovies(matchId);
+      setCommonMovies(res.data || []);
+    } catch (err) {}
+  };
+
+  const loadWatchedMovies = async (matchId: string) => {
+    try {
+      const res = await watchedService.getAll(matchId);
+      setWatchedMovies(res.data || []);
+    } catch (err) {}
+  };
+
+  const pickRandomMovie = async () => {
+    if (!selectedMatch) return;
+    try {
+      const res = await matchesService.getRandomMovie(selectedMatch.id);
+      const randomMovie = (res as any).data;
+      const idx = commonMovies.findIndex((m: any) => (m.id === randomMovie.id));
+      if (idx >= 0) {
+        setCurrentMovieIndex(idx);
+      } else {
+        const next = [...commonMovies, randomMovie];
+        setCommonMovies(next);
+        setCurrentMovieIndex(next.length - 1);
+      }
+      setViewMode('movie');
+    } catch (err) {}
   };
 
   const markAsWatched = async () => {
-    if (!selectedMatch || !commonMovies[currentMovieIndex]) return;
+    if (!selectedMatch) return;
+    const movie = commonMovies[currentMovieIndex];
+    if (!movie) return;
     try {
-      await watchedService.add(
-        commonMovies[currentMovieIndex].id,
-        selectedMatch.id
-      );
-      // Regresar al dashboard después de verla
+      await watchedService.add(movie.id, selectedMatch.id);
+      await loadWatchedMovies(selectedMatch.id);
       setViewMode('dashboard');
-      await loadWatchedMovies();
-      // Opcional: Recargar common movies para que desaparezca la que ya vieron
-      await loadCommonMovies(selectedMatch.id);
+    } catch (err) {}
+  };
+
+  const tryNextMovie = async () => {
+    await pickRandomMovie();
+  };
+
+  const searchFriends = async (query: string) => {
+    setFriendSearchQuery(query);
+    if (!query.trim()) {
+      setFriendSearchResults([]);
+      return;
+    }
+    try {
+      const res = await usersService.search(query);
+      setFriendSearchResults(res.data || []);
+    } catch (err) {
+      console.error('Error buscando usuarios:', err);
+    }
+  };
+
+  const sendFriendRequest = async (targetUsername: string) => {
+    try {
+      await friendsService.request(targetUsername);
+      setOutgoingFriendRequests((prev) => Array.from(new Set([...prev, targetUsername])));
+      setFriendSearchQuery('');
+      setFriendSearchResults([]);
+      await loadFriendRequests();
+      alert('Solicitud enviada exitosamente');
     } catch (err: any) {
-      console.error('Error marcando como vista:', err);
-      // Si ya fue vista, solo regresamos al dashboard
-      if (err.response?.status === 409 || err.message?.includes('ya fue marcada')) {
-        setViewMode('dashboard');
-        await loadWatchedMovies();
-      }
+      console.error('Error enviando solicitud de amistad:', err);
+      alert(err.response?.data?.error || 'Error enviando solicitud');
     }
   };
 
-  const pickRandomMovie = () => {
-    if (commonMovies.length === 0) return;
-    
-    // Generar semilla determinista basada en fecha y ID del match
-    // Esto asegura que ambos usuarios vean la misma película sugerida "hoy"
-    const today = new Date().toISOString().split('T')[0];
-    const seedString = `${today}-${selectedMatch?.id || ''}`;
-    let hash = 0;
-    for (let i = 0; i < seedString.length; i++) {
-      const char = seedString.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash;
+  const acceptFriendRequest = async (id: string) => {
+    try {
+      await friendsService.accept(id);
+      await loadFriends();
+      await loadFriendRequests();
+    } catch (err) {
+      console.error('Error aceptando solicitud:', err);
     }
-    const seed = Math.abs(hash);
-    
-    const index = seed % commonMovies.length;
-    setCurrentMovieIndex(index);
-    setViewMode('movie');
   };
 
-  const tryNextMovie = () => {
-    if (commonMovies.length === 0) return;
-    setCurrentMovieIndex((prev) => (prev + 1) % commonMovies.length);
+  const rejectFriendRequest = async (id: string) => {
+    try {
+      await friendsService.reject(id);
+      await loadFriendRequests();
+    } catch (err) {
+      console.error('Error rechazando solicitud:', err);
+    }
   };
 
+  const removeFriendship = async (id: string) => {
+    try {
+      await friendsService.remove(id);
+      await loadFriends();
+    } catch (err) {
+      console.error('Error eliminando amistad:', err);
+    }
+  };
   const pendingMatches = matches.filter(m => m.status?.toUpperCase() === 'PENDING');
   const currentMovie = commonMovies[currentMovieIndex];
 
@@ -419,7 +412,7 @@ export default function Matches() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 px-3 sm:px-0">
       {/* Header con Notificaciones */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -438,7 +431,7 @@ export default function Matches() {
         {/* Botón de Notificaciones */}
         <div className="relative">
           <motion.button
-            onClick={() => setShowNotifications(!showNotifications)}
+            onClick={toggleNotifications}
             className="relative p-3 bg-slate-900/50 border border-slate-700 rounded-lg hover:border-violet-500/50 transition-all"
             animate={newMatchAnimation ? { scale: [1, 1.2, 1] } : {}}
           >
@@ -461,7 +454,7 @@ export default function Matches() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-96 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 max-h-[500px] overflow-hidden flex flex-col"
+                className="absolute md:right-0 right-2 left-2 md:left-auto mt-2 md:w-96 w-auto max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700 rounded-lg shadow-2xl z-50 md:max-h-[500px] max-h-[70vh] overflow-hidden flex flex-col"
               >
                 <div className="p-4 border-b border-slate-700 flex items-center justify-between">
                   <h3 className="font-semibold text-white">Notificaciones</h3>
@@ -489,17 +482,25 @@ export default function Matches() {
                             setActiveTab('matches');
                             setShowNotifications(false);
                           }
+                          if (notification.type === 'FRIEND_REQUEST') {
+                            setActiveTab('friends');
+                            setShowNotifications(false);
+                          }
                         }}
                       >
                         <div className="flex items-start gap-3">
                           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                             notification.type === 'MATCH_REQUEST' ? 'bg-yellow-500/20' :
                             notification.type === 'MATCH_ACCEPTED' ? 'bg-green-500/20' :
+                            notification.type === 'FRIEND_REQUEST' ? 'bg-purple-500/20' :
+                            notification.type === 'FRIEND_ACCEPTED' ? 'bg-green-500/20' :
                             'bg-blue-500/20'
                           }`}>
                             {notification.type === 'MATCH_REQUEST' && <MessageCircle className="w-5 h-5 text-yellow-400" />}
                             {notification.type === 'MATCH_ACCEPTED' && <Heart className="w-5 h-5 text-green-400" />}
                             {notification.type === 'MOVIE_WATCHED' && <Eye className="w-5 h-5 text-blue-400" />}
+                            {notification.type === 'FRIEND_REQUEST' && <Users className="w-5 h-5 text-purple-400" />}
+                            {notification.type === 'FRIEND_ACCEPTED' && <Check className="w-5 h-5 text-green-400" />}
                           </div>
                           <div className="flex-1">
                             <p className="text-white font-medium text-sm">{notification.title}</p>
@@ -553,29 +554,51 @@ export default function Matches() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-slate-700">
-        {['explore', 'matches', 'watched'].map((tab) => (
+      <div className="flex gap-1 sm:gap-2 border-b border-slate-700 overflow-x-auto pb-2 -mx-3 px-3 sm:mx-0 sm:px-0">
+        {['explore', 'matches', 'watched', 'friends'].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
-            className={`px-4 py-3 font-medium transition-colors border-b-2 relative ${
+            className={`px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base font-medium transition-colors border-b-2 relative shrink-0 whitespace-nowrap ${
               activeTab === tab
                 ? 'text-white border-violet-500'
                 : 'text-slate-400 border-transparent hover:text-white'
             }`}
           >
-            {tab === 'explore' && '🔍 Explorar'}
+            {tab === 'explore' && (
+              <>
+                <span className="sm:hidden">🔍</span>
+                <span className="hidden sm:inline">🔍 Explorar</span>
+              </>
+            )}
             {tab === 'matches' && (
               <>
-                💜 Mis Matches
+                <span className="sm:hidden">💜 Matches</span>
+                <span className="hidden sm:inline">💜 Mis Matches</span>
                 {pendingMatches.length > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 bg-red-500 text-white text-[10px] sm:text-xs rounded-full flex items-center justify-center font-bold">
                     {pendingMatches.length}
                   </span>
                 )}
               </>
             )}
-            {tab === 'watched' && '✅ Vistas'}
+            {tab === 'watched' && (
+              <>
+                <span className="sm:hidden">✅ Vistas</span>
+                <span className="hidden sm:inline">✅ Vistas</span>
+              </>
+            )}
+            {tab === 'friends' && (
+              <>
+                <span className="sm:hidden">👥 Amigos</span>
+                <span className="hidden sm:inline">👥 Amigos</span>
+                {friendRequests.length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 bg-red-500 text-white text-[10px] sm:text-xs rounded-full flex items-center justify-center font-bold">
+                    {friendRequests.length}
+                  </span>
+                )}
+              </>
+            )}
           </button>
         ))}
       </div>
@@ -587,7 +610,7 @@ export default function Matches() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-gradient-to-r from-violet-500/20 to-pink-500/20 border border-violet-500/30 rounded-lg p-6 mb-6"
         >
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
             <div>
               <h3 className="text-white font-semibold mb-2 flex items-center gap-2">
                 <Share2 size={20} />
@@ -595,13 +618,13 @@ export default function Matches() {
               </h3>
               <p className="text-slate-400 text-sm">Comparte tu código para que otros te inviten</p>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 font-mono text-white font-bold text-sm">
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              <div className="bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 font-mono text-white font-bold text-sm flex-1 md:flex-none text-center truncate">
                 {invitationCode}
               </div>
               <button
                 onClick={copyCodeToClipboard}
-                className="p-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg transition-colors"
+                className="p-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg transition-colors shrink-0"
                 title="Copiar código"
               >
                 {copySuccess ? <Check size={20} /> : <Copy size={20} />}
@@ -611,7 +634,7 @@ export default function Matches() {
 
           <form onSubmit={sendInvitationByCode} className="space-y-3">
             <label className="text-white font-semibold text-sm">O ingresa un código para invitar:</label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={invitationInput}
@@ -620,12 +643,12 @@ export default function Matches() {
                   setInvitationError('');
                 }}
                 placeholder="Ej: 85C65945B2ED3A9B"
-                className="flex-1 px-4 py-3 bg-slate-900/50 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-violet-500 transition-colors uppercase"
+                className="w-full sm:flex-1 px-4 py-3 bg-slate-900/50 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-violet-500 transition-colors uppercase"
               />
               <button
                 type="submit"
                 disabled={inviteLoading}
-                className="px-6 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-semibold flex items-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-3 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 <Plus size={18} />
                 Invitar
@@ -665,30 +688,59 @@ export default function Matches() {
                 {users.map((user) => (
                   <div
                     key={user.id}
-                    className="p-4 bg-slate-900/50 border border-slate-700 rounded-lg hover:border-violet-500/50 transition-all"
+                    className="group relative bg-slate-900 border border-slate-700 rounded-xl overflow-hidden hover:border-violet-500/50 transition-all cursor-pointer shadow-lg hover:shadow-violet-500/10"
+                    onClick={() => navigate(`/user/${user.username}`)}
                   >
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center text-white font-bold">
-                          {user.firstName?.charAt(0).toUpperCase() || 'U'}
-                        </div>
-                        <div>
-                          <p className="text-white font-semibold">
-                            {user.firstName} {user.lastName}
-                          </p>
-                          <p className="text-xs text-slate-400">@{user.username}</p>
-                        </div>
-                      </div>
+                    {/* Background Header */}
+                    <div className="h-24 bg-slate-800 relative overflow-hidden">
+                        {user.backgroundImage ? (
+                            <>
+                            <div 
+                                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
+                                style={{ backgroundImage: `url(${user.backgroundImage})` }}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent opacity-90" />
+                            </>
+                        ) : (
+                            <div className="absolute inset-0 bg-gradient-to-r from-violet-900/30 to-fuchsia-900/30" />
+                        )}
                     </div>
-                    <p className="text-sm text-slate-300 mb-4">{user.email}</p>
-                    <button
-                      onClick={() => sendInvite(user.id)}
-                      disabled={inviteLoading}
-                      className="w-full py-2 px-3 bg-violet-600 hover:bg-violet-700 text-white rounded-lg font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                    >
-                      <Plus size={16} />
-                      Invitar
-                    </button>
+
+                    <div className="px-4 pb-4 relative">
+                        <div className="flex justify-between items-start -mt-10 mb-3">
+                             <div className="relative">
+                                <div className="w-20 h-20 rounded-full border-4 border-slate-900 bg-slate-800 overflow-hidden shadow-lg">
+                                    {user.profileImage ? (
+                                        <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-violet-500 to-pink-500 text-white font-bold text-2xl">
+                                            {user.firstName?.charAt(0).toUpperCase() || 'U'}
+                                        </div>
+                                    )}
+                                </div>
+                             </div>
+                             <button
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    sendInvite(user.id);
+                                }}
+                                disabled={inviteLoading}
+                                className="mt-11 py-1.5 px-3 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors shadow-lg shadow-violet-600/20 disabled:opacity-50"
+                            >
+                                <Plus size={16} />
+                                Invitar
+                            </button>
+                        </div>
+                        
+                        <div>
+                            <h3 className="text-white font-bold text-lg truncate pr-2">
+                                {user.firstName} {user.lastName}
+                            </h3>
+                            <p className="text-violet-400 text-sm font-medium mb-1">@{user.username}</p>
+                            <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                        </div>
+                    </div>
                   </div>
                 ))}
               </motion.div>
@@ -930,6 +982,16 @@ export default function Matches() {
                                   </div>
                               </div>
 
+                              <div className="flex justify-center mb-6">
+                                <button
+                                  onClick={() => setViewMode('chat')}
+                                  className="flex items-center gap-2 px-6 py-2 bg-slate-800/80 hover:bg-slate-700 text-white rounded-full transition-colors border border-slate-600 backdrop-blur-sm group"
+                                >
+                                  <MessageCircle size={20} className="text-violet-400 group-hover:text-violet-300 transition-colors" />
+                                  Chat Temporal
+                                </button>
+                              </div>
+
                               <h3 className="text-2xl font-bold text-white mb-2">Colección Combinada</h3>
                               <p className="text-slate-200 mb-8 max-w-md mx-auto">
                                   ¡Tienen {commonMovies.length} películas para elegir! Explora el catálogo o deja que el destino decida.
@@ -979,6 +1041,12 @@ export default function Matches() {
                         </div>
                       </div>
                     </div>
+                  ) : viewMode === 'chat' ? (
+                    /* Chat View */
+                    <Chat 
+                      matchId={selectedMatch.id} 
+                      partner={(selectedMatch.user1Id !== currentUser?.id ? selectedMatch.user1 : selectedMatch.user2) as any} 
+                    />
                   ) : (
                     /* Movie Card View */
                     <div className="space-y-6">
@@ -1130,6 +1198,207 @@ export default function Matches() {
               <div className="text-center py-16">
                 <Eye size={48} className="mx-auto text-slate-600 mb-4" />
                 <p className="text-slate-400">Aún no has visto películas con matches</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Friends Tab */}
+        {activeTab === 'friends' && (
+          <div className="space-y-6">
+            {!selectedFriend ? (
+              <>
+                <div className="space-y-4 mb-8">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Buscar usuarios para agregar..."
+                      value={friendSearchQuery}
+                      onChange={(e) => searchFriends(e.target.value)}
+                      className="w-full px-4 py-3 bg-slate-900/50 border border-slate-700 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-violet-500 transition-colors"
+                    />
+                    {friendSearchQuery && (
+                      <button 
+                        onClick={() => searchFriends('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Resultados de búsqueda */}
+                  <AnimatePresence>
+                    {friendSearchResults.length > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="bg-slate-900 border border-slate-700 rounded-lg shadow-xl max-h-[60vh] overflow-y-auto"
+                      >
+                        {friendSearchResults.map((user) => {
+                          const isFriend = friends.some(f => f.partner?.id === user.id);
+                          const isSelf = user.id === currentUser?.id;
+                          
+                          if (isSelf) return null;
+
+                          return (
+                            <div key={user.id} className="p-4 border-b border-slate-800 last:border-0 hover:bg-slate-800/50 transition-colors flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-700 flex items-center justify-center text-white border border-slate-600">
+                                  {user.profileImage ? (
+                                    <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <span className="text-lg font-bold">
+                                      {(user.firstName?.charAt(0) || user.username?.charAt(0) || 'U').toUpperCase()}
+                                    </span>
+                                  )}
+                                </div>
+                                <div>
+                                  <h4 className="text-white font-semibold">
+                                    {user.firstName} {user.lastName}
+                                  </h4>
+                                  <p className="text-slate-400 text-sm">@{user.username}</p>
+                                </div>
+                              </div>
+                              
+                              {isFriend ? (
+                                <span className="px-4 py-2 text-green-400 bg-green-500/10 rounded-lg text-sm font-medium flex items-center gap-2">
+                                  <Check size={16} />
+                                  Amigos
+                                </span>
+                              ) : (
+                                (() => {
+                                  const isPending = outgoingFriendRequests.includes(user.username);
+                                  if (isPending) {
+                                    return (
+                                      <span className="px-4 py-2 text-yellow-300 bg-yellow-500/10 rounded-lg text-sm font-medium">
+                                        Solicitud enviada
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <button
+                                      onClick={() => sendFriendRequest(user.username)}
+                                      className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-medium flex items-center gap-2 transition-colors"
+                                    >
+                                      <Plus size={16} />
+                                      Agregar
+                                    </button>
+                                  );
+                                })()
+                              )}
+                            </div>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Solicitudes de amistad */}
+                <div>
+                  <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                    <Users size={24} className="text-yellow-400" />
+                    Solicitudes de amistad
+                  </h2>
+                  {friendRequests.length > 0 ? (
+                    <div className="space-y-3">
+                      {friendRequests.map((req) => (
+                        <div key={req.id} className="flex items-center justify-between bg-slate-900/50 border border-slate-700 rounded-lg p-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-700 flex items-center justify-center text-white">
+                              {req.requester?.profileImage ? (
+                                <img src={req.requester.profileImage} alt={req.requester.username} className="w-full h-full object-cover" />
+                              ) : (
+                                (req.requester?.firstName?.charAt(0) || req.requester?.username?.charAt(0) || 'U').toUpperCase()
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-white font-semibold">{req.requester?.firstName || `@${req.requester?.username}`}</p>
+                              <p className="text-slate-400 text-sm">@{req.requester?.username}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => acceptFriendRequest(req.id)}
+                              className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm"
+                            >
+                              Aceptar
+                            </button>
+                            <button
+                              onClick={() => rejectFriendRequest(req.id)}
+                              className="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm"
+                            >
+                              Rechazar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-slate-400">No tienes solicitudes pendientes.</p>
+                  )}
+                </div>
+
+                {/* Lista de amigos */}
+                <div>
+                  <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                    <Users size={24} className="text-green-400" />
+                    Mis Amigos
+                  </h2>
+                  {friends.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {friends.map((f) => (
+                        <div key={f.id} className="p-4 bg-slate-900/50 border border-slate-700 rounded-lg flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-700 flex items-center justify-center text-white">
+                              {f.partner?.profileImage ? (
+                                <img src={f.partner.profileImage} alt={f.partner.username} className="w-full h-full object-cover" />
+                              ) : (
+                                (f.partner?.firstName?.charAt(0) || f.partner?.username?.charAt(0) || 'U').toUpperCase()
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-white font-semibold">{f.partner?.firstName || `@${f.partner?.username}`}</p>
+                              <p className="text-slate-400 text-sm">@{f.partner?.username}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => setSelectedFriend(f)}
+                              className="px-3 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm flex items-center gap-2"
+                            >
+                              <MessageCircle size={16} />
+                              Chat
+                            </button>
+                            <button
+                              onClick={() => removeFriendship(f.id)}
+                              className="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-sm"
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-slate-400">Aún no tienes amigos.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <button
+                  onClick={() => setSelectedFriend(null)}
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  ← Volver
+                </button>
+                <Chat
+                  friendId={selectedFriend.id}
+                  partner={selectedFriend.partner}
+                />
               </div>
             )}
           </div>

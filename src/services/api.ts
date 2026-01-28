@@ -139,6 +139,7 @@ export const notificationService = {
 // Users endpoints
 export const usersService = {
   getProfile: () => api.get('/users/profile'),
+  getPublicProfile: (username: string) => api.get(`/users/profile/${username}`),
   updateProfile: (data: FormData | {
     username?: string;
     email?: string;
@@ -146,6 +147,7 @@ export const usersService = {
     lastName?: string;
     bio?: string;
     profileImage?: string;
+    backgroundImage?: string | null;
   }) => {
     // Si es FormData, dejar que el navegador configure el Content-Type (multipart/form-data)
     if (data instanceof FormData) {
@@ -156,6 +158,28 @@ export const usersService = {
   changePassword: (data: any) => api.post('/users/change-password', data),
   getStats: () => api.get('/users/stats'),
   search: (query: string) => api.get('/users/search', { params: { q: query } }),
+};
+
+// Message endpoints
+export const messageService = {
+  sendToMatch: (matchId: string, content: string) =>
+    api.post('/messages', { matchId, content }),
+  getFromMatch: (matchId: string) =>
+    api.get(`/messages/${matchId}`),
+  sendToFriend: (friendId: string, content: string) =>
+    api.post('/messages', { friendId, content }),
+  getFromFriend: (friendId: string) =>
+    api.get(`/messages/friend/${friendId}`),
+};
+
+// Friends endpoints
+export const friendsService = {
+  getAll: () => api.get('/friends'),
+  getRequests: () => api.get('/friends/requests'),
+  request: (targetUsername: string) => api.post('/friends', { targetUsername }),
+  accept: (id: string) => api.put(`/friends/${id}/accept`),
+  reject: (id: string) => api.put(`/friends/${id}/reject`),
+  remove: (id: string) => api.delete(`/friends/${id}`),
 };
 
 export default api;

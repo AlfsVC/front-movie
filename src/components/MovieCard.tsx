@@ -20,9 +20,10 @@ interface MovieCardProps {
   isFavorite: boolean;
   onToggleFavorite: (id: number) => void;
   onClick: () => void;
+  hideActions?: boolean;
 }
 
-export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick }: MovieCardProps) {
+export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick, hideActions = false }: MovieCardProps) {
   return (
     <motion.div
       layout
@@ -59,6 +60,7 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
         </div>
 
         {/* Favorite Button */}
+        {!hideActions && (
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -73,6 +75,7 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
         >
           <Heart size={18} className={cn(isFavorite && "fill-current")} />
         </button>
+        )}
       </div>
 
       {/* Content */}
@@ -85,7 +88,7 @@ export default function MovieCard({ movie, isFavorite, onToggleFavorite, onClick
             {(movie.releaseDate || movie.release_date) && (
                 <span className="flex items-center gap-1">
                     <Calendar size={12} />
-                    {new Date(movie.releaseDate || movie.release_date).getFullYear()}
+                    {new Date(movie.releaseDate || movie.release_date || '').getFullYear()}
                 </span>
             )}
         </div>

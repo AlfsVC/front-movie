@@ -101,9 +101,17 @@ export default function Navbar() {
         >
           <div className="px-4 pt-2 pb-6 space-y-2">
             {user ? (
-              <div className="flex items-center gap-3 px-4 py-3 mb-4 rounded-xl bg-slate-900/50 border border-slate-800">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white font-bold">
-                  {(user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()}
+              <Link 
+                to="/profile"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-4 py-3 mb-4 rounded-xl bg-slate-900/50 border border-slate-800 hover:bg-slate-800 transition-colors"
+              >
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center text-white font-bold overflow-hidden">
+                  {user.profileImage ? (
+                    <img src={user.profileImage} alt={user.username} className="w-full h-full object-cover" />
+                  ) : (
+                    (user?.firstName?.charAt(0) || user?.username?.charAt(0) || 'U').toUpperCase()
+                  )}
                 </div>
                 <div>
                   <p className="text-sm font-medium text-white">
@@ -111,7 +119,7 @@ export default function Navbar() {
                   </p>
                   <p className="text-xs text-slate-400">{user?.email}</p>
                 </div>
-              </div>
+              </Link>
             ) : (
               <div className="px-4 py-3 rounded-xl bg-slate-900/50 border border-slate-800">
                 <div className="h-10 rounded-full bg-slate-700 animate-pulse" />

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { usersService } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import { motion } from 'framer-motion';
-import { User, Mail, Camera, Save, X, Edit2, Film } from 'lucide-react';
+import { Camera, Edit2, Film, Save } from 'lucide-react';
 import MovieCard from './MovieCard';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -101,6 +101,32 @@ export default function Profile() {
   const handleBgFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setSelectedBgFile(e.target.files[0]);
+    }
+  };
+
+  const handleRemoveBackground = async () => {
+    try {
+      setSaving(true);
+      const response = await usersService.updateProfile({ backgroundImage: null });
+      const cacheBuster = Date.now();
+      const updatedBackgroundImage = response.data.backgroundImage
+        ? `${response.data.backgroundImage}?t=${cacheBuster}`
+        : null;
+      setUser(prev => prev ? { ...prev, backgroundImage: updatedBackgroundImage || undefined } : { ...response.data, backgroundImage: updatedBackgroundImage || undefined });
+      updateUser({
+        firstName: response.data.firstName,
+        lastName: response.data.lastName,
+        username: response.data.username,
+        profileImage: response.data.profileImage,
+        backgroundImage: updatedBackgroundImage || undefined,
+        bio: response.data.bio
+      });
+      setSelectedBgFile(null);
+      setBgPreviewUrl(null);
+    } catch (err) {
+      console.error('Error removing background');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -211,10 +237,20 @@ export default function Profile() {
               <span className="sr-only">Cambiar fondo</span>
             </label>
           )}
+          {editing && (user.backgroundImage || bgPreviewUrl) && (
+            <button
+              type="button"
+              onClick={handleRemoveBackground}
+              className="absolute top-4 left-4 px-3 py-1.5 bg-red-600/80 hover:bg-red-700 text-white rounded-full text-sm border border-white/20 transition-all z-20"
+              disabled={saving}
+            >
+              Quitar fondo
+            </button>
+          )}
         </div>
 
-        <div className="px-8 pb-8">
-          <div className="relative -mt-20 flex flex-col md:flex-row items-end md:items-end gap-6">
+        <div className="px-4 pb-6 md:px-8 md:pb-8">
+          <div className="relative -mt-20 flex flex-col items-center md:flex-row md:items-end gap-6">
             {/* Avatar */}
             <div className="relative group">
               <div className="w-40 h-40 rounded-full border-4 border-slate-900 bg-slate-800 overflow-hidden shadow-xl">
@@ -276,7 +312,7 @@ export default function Profile() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               onSubmit={handleUpdate}
-              className="mt-8 p-6 bg-white/5 rounded-2xl border border-white/10 space-y-4"
+              className="mt-6 md:mt-8 p-4 md:p-6 bg-white/5 rounded-2xl border border-white/10 space-y-4"
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -313,11 +349,11 @@ export default function Profile() {
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+                <Button type="button" variant="ghost" onClick={() => setEditing(false)} className="w-full sm:w-auto">
                   Cancelar
                 </Button>
-                <Button type="submit" className="bg-violet-600 hover:bg-violet-700" isLoading={saving}>
+                <Button type="submit" className="bg-violet-600 hover:bg-violet-700 w-full sm:w-auto" isLoading={saving}>
                   <Save size={18} className="mr-2" />
                   Guardar Cambios
                 </Button>
